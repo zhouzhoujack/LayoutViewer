@@ -1,5 +1,4 @@
 #include "layTreeItem.h"
-#include "detail/utilsString.h"
 
 #include <QIcon>
 #include <QObject>
@@ -7,8 +6,6 @@
 #include "layGotoPlugin.h"
 #include "layMainWindow.h"
 #include "layResourceTree.h"
-#include "layRulerObject.h"
-#include "tlString.h"
 
 namespace lay{
 
@@ -83,42 +80,6 @@ void LayoutItem::onItemClick(int column){
 
 }
 
-
-RulerItem::RulerItem(const QString& name)
-    :TreeItemBase(name)
-{
-
-}
-
-void RulerItem::contextMenu(QMenu &menu)
-{
-    auto p = QStandardItem::parent();
-    auto pp = p->parent();
-    auto layout_index = pp->data().toInt();
-
-    const int index = data().toInt();
-    menu.addAction("Delete", [index, layout_index, this](){
-        lay::MainWindow::instance()->view(layout_index)->remove_ruler(index);
-        lay::MainWindow::instance()->echo_command("ruler remove " + geo::to_string(index));
-    });
-}
-
-void RulerItem::onDoubleClick(int column)
-{
-    auto p = QStandardItem::parent();
-    auto pp = p->parent();
-    const int layout_index = pp->data().toInt();
-
-    lay::LayoutView* view = lay::MainWindow::instance()->view(layout_index);
-    const int ruler_id = data().toInt();
-
-    //  delegate the "locate ruler" (pan / zoom) to the ruler plugin
-    view->locate_ruler(ruler_id);
-}
-
-void RulerItem::onItemClick(int column){
-
-}
 
 GotoItem::GotoItem(const QString& name)
     :TreeItemBase(name)

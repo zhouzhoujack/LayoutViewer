@@ -10,7 +10,6 @@
 #include "layLayoutView.h"
 #include "layMainWindow.h"
 #include "tlInternational.h"
-#include "layRulerObject.h"
 
 namespace lay{
 
@@ -134,6 +133,232 @@ ResourceTree *ResourceTree::instance()
     return s_inst;
 }
 
+QStandardItem *ResourceTree::add_node(QStandardItem *parent, const QString &name,
+                                      const QString &description, const QVariant &id)
+{
+    if (!parent)
+    {
+        return nullptr;
+    }
+
+    auto *node = new TreeItemBase(name);
+    node->setData(id);
+    return add_node(parent, node, description);
+}
+
+QStandardItem *ResourceTree::add_node(QStandardItem *parent, QStandardItem *node,
+                                      const QString &description)
+{
+    QStandardItem *added = m_model->addNode(parent, node, description);
+    if (added && parent)
+    {
+        m_view->expand(parent->index());
+        if (parent->parent())
+        {
+            m_view->expand(parent->parent()->index());
+        }
+    }
+    return added;
+}
+
+bool ResourceTree::update_node(QStandardItem *node, const QString &name,
+                               const QString &description)
+{
+    return m_model->updateNode(node, name, description);
+}
+
+bool ResourceTree::remove_node(QStandardItem *node)
+{
+    return m_model->removeNode(node);
+}
+
+QStandardItem *ResourceTree::find_child_node(QStandardItem *parent, const QVariant &id) const
+{
+    return m_model->findChildNode(parent, id);
+}
+
+QStandardItem *ResourceTree::find_layout_node(int layout_index) const
+{
+    return m_model->find_layout_item(layout_index);
+}
+
+bool ResourceTree::sync_child_nodes(QStandardItem *parent,
+                                    const std::vector<ResourceNodeInfo> &nodes,
+                                    const NodeFactory &factory)
+{
+    if (!parent || parent->model() != m_model)
+    {
+        return false;
+    }
+
+    for (size_t i = 0; i < nodes.size(); ++i)
+    {
+        if (!nodes[i].id.isValid())
+        {
+            return false;
+        }
+
+        for (size_t j = 0; j < i; ++j)
+        {
+            if (nodes[i].id == nodes[j].id)
+            {
+                return false;
+            }
+        }
+
+        for (size_t action_index = 0; action_index < nodes[i].context_actions.size(); ++action_index)
+        {
+            const ResourceNodeInfo::Action& action = nodes[i].context_actions[action_index];
+            if (action.id.isEmpty() || action.label.isEmpty())
+            {
+                return false;
+            }
+            for (size_t previous_action = 0; previous_action < action_index; ++previous_action)
+            {
+                if (action.id == nodes[i].context_actions[previous_action].id)
+                {
+                    return false;
+                }
+            }
+        }
+    }
+
+    for (int row = 0; row < parent->rowCount(); ++row)
+    {
+        QStandardItem *item = parent->child(row, 0);
+        if (!item || !item->data(TreeModel::NodeIdRole).isValid())
+        {
+            return false;
+        }
+
+        for (int previous_row = 0; previous_row < row; ++previous_row)
+        {
+            if (item->data(TreeModel::NodeIdRole) ==
+                parent->child(previous_row, 0)->data(TreeModel::NodeIdRole))
+            {
+                return false;
+            }
+        }
+    }
+
+    std::vector<QStandardItem*> new_items(nodes.size(), nullptr);
+    for (size_t i = 0; i < nodes.size(); ++i)
+    {
+        if (find_child_node(parent, nodes[i].id))
+        {
+            continue;
+        }
+
+        QStandardItem *item = factory ? factory(nodes[i]) : new TreeItemBase(nodes[i].name);
+        if (!item)
+        {
+            for (QStandardItem *created : new_items)
+            {
+                delete created;
+            }
+            return false;
+        }
+        item->setText(nodes[i].name);
+        item->setData(nodes[i].id);
+        new_items[i] = item;
+    }
+
+    for (int row = parent->rowCount() - 1; row >= 0; --row)
+    {
+        QStandardItem *item = parent->child(row, 0);
+        bool retained = false;
+        for (const ResourceNodeInfo& info : nodes)
+        {
+            if (item->data(TreeModel::NodeIdRole) == info.id)
+            {
+                retained = true;
+                break;
+            }
+        }
+        if (!retained)
+        {
+            remove_node(item);
+        }
+    }
+
+    for (size_t i = 0; i < nodes.size(); ++i)
+    {
+        if (new_items[i])
+        {
+            if (!m_model->addNode(parent, new_items[i], nodes[i].description))
+            {
+                delete new_items[i];
+                for (size_t j = i + 1; j < new_items.size(); ++j)
+                {
+                    delete new_items[j];
+                }
+                return false;
+            }
+            new_items[i] = nullptr;
+        }
+    }
+
+    for (int row = 0; row < int(nodes.size()); ++row)
+    {
+        QStandardItem *item = parent->child(row, 0);
+        if (!item || item->data(TreeModel::NodeIdRole) != nodes[size_t(row)].id)
+        {
+            int target_row = row + 1;
+            while (target_row < parent->rowCount())
+            {
+                QStandardItem *candidate = parent->child(target_row, 0);
+                if (candidate && candidate->data(TreeModel::NodeIdRole) == nodes[size_t(row)].id)
+                {
+                    break;
+                }
+                ++target_row;
+            }
+            if (target_row == parent->rowCount())
+            {
+                return false;
+            }
+
+            const QList<QStandardItem*> moved_row = parent->takeRow(target_row);
+            parent->insertRow(row, moved_row);
+            item = parent->child(row, 0);
+        }
+
+        QStandardItem *description_item = parent->child(row, 1);
+        if (item->text() != nodes[size_t(row)].name ||
+            !description_item || description_item->text() != nodes[size_t(row)].description)
+        {
+            if (!update_node(item, nodes[size_t(row)].name, nodes[size_t(row)].description))
+            {
+                return false;
+            }
+        }
+
+        QVariantList context_actions;
+        for (const ResourceNodeInfo::Action& action : nodes[size_t(row)].context_actions)
+        {
+            QVariantMap action_data;
+            action_data.insert(QStringLiteral("id"), action.id);
+            action_data.insert(QStringLiteral("label"), action.label);
+            context_actions.push_back(action_data);
+        }
+        if (item->data(TreeModel::NodeContextActionsRole) != context_actions)
+        {
+            item->setData(context_actions, TreeModel::NodeContextActionsRole);
+        }
+        if (item->data(TreeModel::NodeDoubleClickActionRole) != nodes[size_t(row)].double_click_action)
+        {
+            item->setData(nodes[size_t(row)].double_click_action, TreeModel::NodeDoubleClickActionRole);
+        }
+    }
+
+    m_view->expand(parent->index());
+    if (parent->parent())
+    {
+        m_view->expand(parent->parent()->index());
+    }
+    return true;
+}
+
 void ResourceTree::remove_layout_item(int index)
 {
     m_model->removeLayoutItem(index);
@@ -144,74 +369,10 @@ void ResourceTree::remove_all_layout_items()
     m_model->removeAllLayoutItem();
 }
 
-void ResourceTree::remove_ruler_item(int index)
-{
-    auto current = current_rulerlist_item();
-    m_model->removeRulerItem(current, index);
-}
-
-void ResourceTree::remove_all_ruler_items()
-{
-    //  remove the whole "Ruler List" node (and all rulers within it)
-    auto current = current_rulerlist_item();
-    if (current && current->parent())
-    {
-        m_model->removeRulerListItem(current);
-    }
-}
-
-void ResourceTree::add_ruler_item(int id, const geo::Point& p1, const geo::Point& p2)
-{
-    auto current = current_layout_item();
-    auto rule_list = m_model->addRulerListItem(current);
-    m_model->addRulerItem(rule_list, id, p1, p2);
-    m_view->expand(current->index());
-}
-
-void ResourceTree::sync_ruler_items(const std::vector<RulerItemInfo>& rulers)
-{
-    if (lay::MainWindow::instance() == 0)
-    {
-        return;
-    }
-
-    auto layout = current_layout_item();
-    if (!layout)
-    {
-        return;
-    }
-
-    auto ruler_list = current_rulerlist_item();
-
-    if (rulers.empty())
-    {
-        //  don't create an empty "Ruler List" node - just drop the items
-        if (ruler_list)
-        {
-            m_model->removeRulerListItem(ruler_list);
-        }
-        return;
-    }
-
-    if (!ruler_list)
-    {
-        ruler_list = m_model->addRulerListItem(layout);
-        m_view->expand(layout->index());
-    }
-
-    m_model->syncRulerItems(ruler_list, rulers);
-}
-
-void ResourceTree::update_ruler_item(int id, const geo::Point& p1, const geo::Point& p2)
-{
-    auto current = current_rulerlist_item();
-    m_model->updateRulerItem(current, id, p1, p2);
-}
-
 void ResourceTree::remove_goto_item(int index)
 {
     auto current = current_gotolist_item();
-    m_model->removeGotoItem(current, index);
+    remove_node(find_child_node(current, index));
 }
 
 void ResourceTree::add_goto_item(int id, const geo::DPoint &p)
@@ -223,19 +384,15 @@ void ResourceTree::add_goto_item(int id, const geo::DPoint &p)
     }
 
     auto goto_list = m_model->addGotoListItem(current);
-    m_model->addGotoItem(goto_list, id, p);
-    m_view->expand(current->index());
+    auto* item = new GotoItem("G" + QString::number(id));
+    item->setData(id);
+    add_node(goto_list, item, geo::to_qstring(p.to_string()));
 }
 
 void ResourceTree::remove_all_goto_items()
 {
     auto current = current_gotolist_item();
-    if (!current)
-    {
-        return;
-    }
-
-    m_model->removeGotoListItem(current);
+    remove_node(current);
 }
 
 void ResourceTree::addLayoutItem(int index)
@@ -273,14 +430,52 @@ void ResourceTree::showContextMenu(const QPoint& pos)
 
     QModelIndex nodeIndex = index.siblingAtColumn(0);
     QStandardItem* item = m_model->itemFromIndex(nodeIndex);
+    if (!item)
+    {
+        return;
+    }
+
+    const QVariantList context_actions = item->data(TreeModel::NodeContextActionsRole).toList();
+    if (!context_actions.isEmpty())
+    {
+        int layout_index = -1;
+        const QVariant node_id = item->data(TreeModel::NodeIdRole);
+        if (!node_id.isValid() || !layout_index_for_node(item, layout_index))
+        {
+            return;
+        }
+
+        QMenu menu;
+        for (const QVariant& action_value : context_actions)
+        {
+            const QVariantMap action = action_value.toMap();
+            const QString action_id = action.value(QStringLiteral("id")).toString();
+            const QString label = action.value(QStringLiteral("label")).toString();
+            if (action_id.isEmpty() || label.isEmpty())
+            {
+                continue;
+            }
+
+            QAction* menu_action = menu.addAction(label);
+            connect(menu_action, &QAction::triggered, this, [this, action_id, layout_index, node_id]() {
+                emit nodeActionRequested(action_id, layout_index, node_id);
+            });
+        }
+
+        if (!menu.isEmpty())
+        {
+            menu.exec(m_view->viewport()->mapToGlobal(pos));
+        }
+        return;
+    }
 
     TreeItemBase* base = dynamic_cast<TreeItemBase*>(item);
-    if (!base)
-        return;
-
-    QMenu menu;
-    base->contextMenu(menu);
-    menu.exec(m_view->viewport()->mapToGlobal(pos));
+    if (base)
+    {
+        QMenu menu;
+        base->contextMenu(menu);
+        menu.exec(m_view->viewport()->mapToGlobal(pos));
+    }
 }
 
 void ResourceTree::onItemDoubleClicked(const QModelIndex& index)
@@ -299,12 +494,48 @@ void ResourceTree::onItemDoubleClicked(const QModelIndex& index)
         return;
     }
 
+    if (item)
+    {
+        const QString action_id = item->data(TreeModel::NodeDoubleClickActionRole).toString();
+        int layout_index = -1;
+        const QVariant node_id = item->data(TreeModel::NodeIdRole);
+        if (!action_id.isEmpty() && node_id.isValid() && layout_index_for_node(item, layout_index))
+        {
+            emit nodeActionRequested(action_id, layout_index, node_id);
+            return;
+        }
+    }
+
     //  other item types get the chance to react through their virtual handler
     TreeItemBase* base = dynamic_cast<TreeItemBase*>(item);
     if (base)
     {
         base->onDoubleClick(nodeIndex.column());
     }
+}
+
+bool ResourceTree::layout_index_for_node(QStandardItem* node, int& layout_index) const
+{
+    QStandardItem* root = m_model->item(0, 0);
+    while (node && node->parent() && node->parent() != root)
+    {
+        node = node->parent();
+    }
+
+    if (!node || node->parent() != root)
+    {
+        return false;
+    }
+
+    bool ok = false;
+    const int index = node->data().toInt(&ok);
+    if (!ok)
+    {
+        return false;
+    }
+
+    layout_index = index;
+    return true;
 }
 
 void ResourceTree::collapse_other_layout_items(QStandardItem* layout_item)
@@ -345,30 +576,23 @@ void ResourceTree::collapseItem(const QModelIndex& index)
 
 QStandardItem *ResourceTree::current_layout_item()
 {
+    if (!lay::MainWindow::instance())
+    {
+        return nullptr;
+    }
     lay::LayoutView* view = lay::MainWindow::instance()->current_view();
     int index = lay::MainWindow::instance()->index_of(view);
     return m_model->find_layout_item(index);
-}
-
-QStandardItem *ResourceTree::current_rulerlist_item()
-{
-    QStandardItem * rulerlist{0};
-    auto current = current_layout_item();
-    for(int i=0; i < current->rowCount(); ++i){
-        QStandardItem * item = current->child(i);
-        if (dynamic_cast<RulerListItem *>(item))
-        {
-            rulerlist = item;
-            break;
-        }
-    }
-    return rulerlist;
 }
 
 QStandardItem *ResourceTree::current_gotolist_item()
 {
     QStandardItem * gotolist{0};
     auto current = current_layout_item();
+    if (!current)
+    {
+        return nullptr;
+    }
     for(int i=0; i < current->rowCount(); ++i){
         QStandardItem * item = current->child(i);
         if (dynamic_cast<GotoListItem *>(item))

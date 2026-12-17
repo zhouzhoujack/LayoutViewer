@@ -1,23 +1,9 @@
 #include "layTreeModel.h"
-#include "detail/utilsString.h"
-#include "detail/utilsInternational.h"
 
 #include "layTreeItem.h"
 
 namespace lay
 {
-
-namespace
-{
-
-//  Format a ruler's two points as "x1,y1,x2,y2" in database (GDS) units.
-QString ruler_coord_string(const geo::Point& p1, const geo::Point& p2)
-{
-    return geo::to_qstring(geo::to_string(p1.x()) + "," + geo::to_string(p1.y()) + "," +
-                          geo::to_string(p2.x()) + "," + geo::to_string(p2.y()));
-}
-
-} // namespace
 
 TreeModel::TreeModel(QObject *parent) : QStandardItemModel(parent)
 {
@@ -31,40 +17,18 @@ TreeModel::TreeModel(QObject *parent) : QStandardItemModel(parent)
 
 void TreeModel::removeAllLayoutItem()
 {
-    for (int row = m_top->rowCount()-1; row >=0; --row)
+    while (m_top->rowCount() > 0)
     {
-        QStandardItem *item = m_top->child(row, 0);
-
-        if (!item)
-        {
-            continue;
-        }
-
-        m_top->removeRow(row);
+        removeNode(m_top->child(m_top->rowCount() - 1, 0));
     }
+    m_layout_data.clear();
 }
 
 void TreeModel::addLayoutItem(int index, const QString &s, const QString &path)
 {
     auto item = new LayoutItem(s);
     item->setData(index);
-
-    if (path.isEmpty())
-    {
-        m_top->appendRow(item);
-    }
-    else
-    {
-        //  show the file path in the second (Description) column
-        auto path_item = new QStandardItem(path);
-        path_item->setEditable(false);
-
-        QList<QStandardItem*> row;
-        row << item << path_item;
-
-        m_top->appendRow(row);
-    }
-
+    addNode(m_top, item, path);
     m_layout_data.emplace(index, s);
 
 }
@@ -89,128 +53,122 @@ QStandardItem *TreeModel::find_layout_item(int index)
     return find;
 }
 
-QStandardItem *TreeModel::addRulerListItem(QStandardItem *parent)
+QStandardItem *TreeModel::addNode(QStandardItem *parent, QStandardItem *node,
+                                  const QString &description)
 {
+    if (!parent || !node)
+    {
+        return nullptr;
+    }
+
+    if (parent->column() != 0)
+    {
+        parent = itemFromIndex(parent->index().siblingAtColumn(0));
+    }
+    if (!parent)
+    {
+        return nullptr;
+    }
+
+    node->setEditable(false);
+    if (node->data().isValid())
+    {
+        node->setData(node->data(), NodeIdRole);
+    }
+    auto *description_item = new QStandardItem(description);
+    description_item->setEditable(false);
+
+    QList<QStandardItem*> row;
+    row << node << description_item;
+    parent->appendRow(row);
+    return node;
+}
+
+bool TreeModel::updateNode(QStandardItem *node, const QString &name,
+                           const QString &description)
+{
+    if (!node || node->model() != this)
+    {
+        return false;
+    }
+    if (node->column() != 0)
+    {
+        node = itemFromIndex(node->index().siblingAtColumn(0));
+    }
+    if (!node)
+    {
+        return false;
+    }
+
+    const QModelIndex index = node->index();
+    const QModelIndex description_index = index.siblingAtColumn(1);
+    QStandardItem *description_item = itemFromIndex(description_index);
+    if (!description_item)
+    {
+        description_item = new QStandardItem();
+        description_item->setEditable(false);
+        if (node->parent())
+        {
+            node->parent()->setChild(node->row(), 1, description_item);
+        }
+        else
+        {
+            setItem(node->row(), 1, description_item);
+        }
+    }
+
+    node->setText(name);
+    description_item->setText(description);
+    return true;
+}
+
+bool TreeModel::removeNode(QStandardItem *node)
+{
+    if (!node || node == m_top || node->model() != this)
+    {
+        return false;
+    }
+    if (node->column() != 0)
+    {
+        node = itemFromIndex(node->index().siblingAtColumn(0));
+    }
+    if (!node || node == m_top)
+    {
+        return false;
+    }
+
+    if (node->parent())
+    {
+        node->parent()->removeRow(node->row());
+        return true;
+    }
+    return removeRow(node->row());
+}
+
+QStandardItem *TreeModel::findChildNode(QStandardItem *parent, const QVariant &id) const
+{
+    if (!parent)
+    {
+        return nullptr;
+    }
+    if (parent->column() != 0)
+    {
+        parent = itemFromIndex(parent->index().siblingAtColumn(0));
+    }
+    if (!parent)
+    {
+        return nullptr;
+    }
+
     for (int row = 0; row < parent->rowCount(); ++row)
     {
         QStandardItem *item = parent->child(row, 0);
-
-        if (dynamic_cast<RulerListItem *>(item))
+        if (item && id.isValid() && item->data(NodeIdRole) == id)
         {
             return item;
         }
     }
-
-    auto item = new RulerListItem();
-    parent->appendRow(item);
-    return item;
-}
-
-void TreeModel::removeRulerListItem(QStandardItem *parent)
-{
-    for (int row = parent->rowCount()-1; row >=0; --row)
-    {
-        QStandardItem *item = parent->child(row, 0);
-        parent->removeRow(row);
-    }
-}
-
-void TreeModel::addRulerItem(QStandardItem *parent, int id, const geo::Point &p1, const geo::Point &p2)
-{
-    auto item = new RulerItem("R" + QString::number(id));
-    item->setData(id);
-
-    auto coord_str = ruler_coord_string(p1, p2);
-    auto item1 = new QStandardItem(coord_str);
-
-    QList<QStandardItem *> row;
-    row << item << item1;
-
-    parent->appendRow(row);
-}
-
-void TreeModel::updateRulerItem(QStandardItem *parent, int id, const geo::Point &p1, const geo::Point &p2)
-{
-    if (!parent)
-    {
-        return;
-    }
-    for (int row = 0; row < parent->rowCount(); ++row)
-    {
-        QStandardItem *item = parent->child(row, 0);
-        if (!item)
-        {
-            continue;
-        }
-        if (item->data().toInt() == id)
-        {
-            QStandardItem *coord = parent->child(row, 1);
-            if (coord)
-            {
-                coord->setText(ruler_coord_string(p1, p2));
-            }
-            return;
-        }
-    }
-}
-
-void TreeModel::syncRulerItems(QStandardItem *parent, const std::vector<RulerItemInfo> &rulers)
-{
-    if (!parent)
-    {
-        return;
-    }
-
-    //  first pass: collect the items currently present and update the coordinates of
-    //  those which have a ruler (a plain move is handled by this pass alone)
-    std::map<int, int> row_of_id;
-    for (int row = 0; row < parent->rowCount(); ++row)
-    {
-        QStandardItem *item = parent->child(row, 0);
-        if (item)
-        {
-            row_of_id[item->data().toInt()] = row;
-        }
-    }
-
-    bool structure_changed = (row_of_id.size() != rulers.size());
-
-    for (std::vector<RulerItemInfo>::const_iterator r = rulers.begin(); r != rulers.end(); ++r)
-    {
-        std::map<int, int>::const_iterator row = row_of_id.find(r->id);
-        if (row == row_of_id.end())
-        {
-            structure_changed = true;
-        }
-        else
-        {
-            QStandardItem *coord = parent->child(row->second, 1);
-            if (coord)
-            {
-                coord->setText(ruler_coord_string(r->p1, r->p2));
-            }
-        }
-    }
-
-    if (!structure_changed)
-    {
-        return;
-    }
-
-    //  The set of items to be shown changed - i.e. a ruler was added or removed, for
-    //  example by an undone/redone "create ruler". Rebuild the list from the given
-    //  rulers. This also restores the order of the shapes container, which may differ
-    //  from the tree's order after undo/redo. A plain move does not get here, since
-    //  its coordinates were already updated above.
-    for (int row = parent->rowCount() - 1; row >= 0; --row)
-    {
-        parent->removeRow(row);
-    }
-
-    for (std::vector<RulerItemInfo>::const_iterator r = rulers.begin(); r != rulers.end(); ++r)
-    {
-        addRulerItem(parent, r->id, r->p1, r->p2);
-    }
+    return nullptr;
 }
 
 QStandardItem *TreeModel::addGotoListItem(QStandardItem *parent)
@@ -226,31 +184,8 @@ QStandardItem *TreeModel::addGotoListItem(QStandardItem *parent)
     }
 
     auto item = new GotoListItem();
-    parent->appendRow(item);
+    addNode(parent, item);
     return item;
-}
-
-void TreeModel::removeGotoListItem(QStandardItem *parent)
-{
-    for (int row = parent->rowCount()-1; row >=0; --row)
-    {
-        QStandardItem *item = parent->child(row, 0);
-        parent->removeRow(row);
-    }
-}
-
-void TreeModel::addGotoItem(QStandardItem *parent, int id, const geo::DPoint &p)
-{
-    auto item = new GotoItem("G" + QString::number(id));
-    item->setData(id);
-
-    auto coord_str = p.to_string();
-    auto item1 = new QStandardItem(geo::to_qstring(coord_str));
-
-    QList<QStandardItem *> row;
-    row << item << item1;
-
-    parent->appendRow(row);
 }
 
 void TreeModel::removeLayoutItem(int index)
@@ -266,44 +201,10 @@ void TreeModel::removeLayoutItem(int index)
 
         if (item->data().toInt() == index)
         {
-            m_top->removeRow(row);
-            m_layout_data.erase(index);
-        }
-    }
-}
-
-void TreeModel::removeRulerItem(QStandardItem *parent, int index)
-{
-    for (int row = 0; row < parent->rowCount(); ++row)
-    {
-        QStandardItem *item = parent->child(row, 0);
-
-        if (!item)
-        {
-            continue;
-        }
-
-        if (item->data().toInt() == index)
-        {
-            parent->removeRow(row);
-        }
-    }
-}
-
-void TreeModel::removeGotoItem(QStandardItem *parent, int index)
-{
-    for (int row = 0; row < parent->rowCount(); ++row)
-    {
-        QStandardItem *item = parent->child(row, 0);
-
-        if (!item)
-        {
-            continue;
-        }
-
-        if (item->data().toInt() == index)
-        {
-            parent->removeRow(row);
+            const int layout_index = item->data().toInt();
+            removeNode(item);
+            m_layout_data.erase(layout_index);
+            break;
         }
     }
 }
@@ -315,14 +216,11 @@ void TreeModel::removeLayoutItem(QStandardItem *item)
         return;
     }
 
-    if (QStandardItem *parent = item->parent())
+    if (item->parent() == m_top)
     {
-        parent->removeRow(item->row());
+        m_layout_data.erase(item->data().toInt());
     }
-    else
-    {
-        removeRow(item->row());
-    }
+    removeNode(item);
 }
 
 QModelIndex TreeModel::topIndex() const
@@ -390,21 +288,7 @@ QStandardItem *TreeModel::itemFromModelIndex(const QModelIndex &index) const
 
 bool TreeModel::removeNode(const QModelIndex &index)
 {
-    // QStandardItem* item = itemFromModelIndex(index);
-
-    // if (!item) {
-    //   return false;
-    // }
-
-    // QStandardItem* parentItem = item->parent();
-
-    // if (parentItem) {
-    //   return parentItem->removeRow(item->row());
-    // }
-
-    // return removeRow(item->row());
-
-    return false;
+    return removeNode(itemFromModelIndex(index));
 }
 
 bool TreeModel::renameNode(const QModelIndex &index, const QString &name)
@@ -416,8 +300,9 @@ bool TreeModel::renameNode(const QModelIndex &index, const QString &name)
         return false;
     }
 
-    item->setText(name);
-    return true;
+    const QModelIndex detail_index = item->index().siblingAtColumn(1);
+    const QStandardItem *detail = itemFromIndex(detail_index);
+    return updateNode(item, name, detail ? detail->text() : QString());
 }
 
 TreeNodeType TreeModel::nodeType(const QModelIndex &index) const

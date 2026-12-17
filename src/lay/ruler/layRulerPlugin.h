@@ -10,6 +10,7 @@
 #include "geoLayout.h"
 #include "layRulerObject.h"
 #include "layRulerTemplate.h"
+#include <QMetaObject>
 
 #include <map>
 #include <vector>
@@ -500,6 +501,7 @@ private:
   //  The layout view that the ruler service is attached to
   lay::LayoutView *mp_view;
   lay::ResourceTree *mp_tree;
+  QMetaObject::Connection m_tree_action_connection;
 
   //  The ruler view objects representing the selection
   //  and the moved rules in move mode
@@ -555,6 +557,8 @@ private:
    *  directly.
    */
   void sync_ruler_tree ();
+  void handle_resource_tree_action (const QString &action_id, int layout_index,
+                                    const QVariant &node_id);
 
   virtual bool mouse_move_event (const geo::DPoint &p, unsigned int buttons, bool prio);
   virtual bool mouse_press_event (const geo::DPoint &p, unsigned int buttons, bool prio);

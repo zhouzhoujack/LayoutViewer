@@ -22,6 +22,7 @@
 #include "layRulerPropertiesPage.h"
 #include "layRulerConfig.h"
 #include "layResourceTree.h"
+#include "layTreeItem.h"
 
 namespace lay
 {
@@ -795,15 +796,47 @@ RulerPlugin::RulerPlugin (geo::Manager *manager, lay::LayoutView *view, lay::Res
 
   mp_view->annotations_changed_event.add (this, &RulerPlugin::annotations_changed);
   mp_view->annotation_shapes ().shapes_changed_event.add (this, &RulerPlugin::sync_ruler_tree);
+  if (mp_tree) {
+    m_tree_action_connection = QObject::connect (
+      mp_tree, &lay::ResourceTree::nodeActionRequested, mp_tree,
+      [this] (const QString &action_id, int layout_index, const QVariant &node_id) {
+        handle_resource_tree_action (action_id, layout_index, node_id);
+      });
+  }
 }
 
 RulerPlugin::~RulerPlugin ()
 {
+  QObject::disconnect (m_tree_action_connection);
   for (std::vector<lay::RulerView *>::iterator r = m_rulers.begin (); r != m_rulers.end (); ++r) {
     delete *r;
   }
   m_rulers.clear ();
   clear_transient_selection ();
+}
+
+void
+RulerPlugin::handle_resource_tree_action (const QString &action_id, int layout_index,
+                                          const QVariant &node_id)
+{
+  lay::MainWindow *main_window = lay::MainWindow::instance ();
+  if (!mp_view || !main_window || layout_index < 0 ||
+      main_window->index_of (mp_view) != layout_index) {
+    return;
+  }
+
+  bool id_ok = false;
+  const int ruler_id = node_id.toInt (&id_ok);
+  if (!id_ok) {
+    return;
+  }
+
+  if (action_id == QStringLiteral ("ruler.delete")) {
+    delete_ruler (ruler_id);
+    main_window->echo_command ("ruler remove " + geo::to_string (ruler_id));
+  } else if (action_id == QStringLiteral ("ruler.locate")) {
+    locate_ruler (ruler_id);
+  }
 }
 
 bool 
@@ -906,26 +939,50 @@ RulerPlugin::annotations_changed ()
 void
 RulerPlugin::sync_ruler_tree ()
 {
-  if (mp_tree == 0) {
+  if (mp_tree == 0 || lay::MainWindow::instance () == 0) {
     return;
   }
 
-  //  Project the annotation shapes into the tree's ruler list. The tree sync is
-  //  incremental, so this is idempotent - items are added, removed or updated as
-  //  required. Hence it also covers undo/redo, for which no plugin code runs.
-  std::vector<lay::RulerItemInfo> rulers;
+  const int layout_index = lay::MainWindow::instance ()->index_of (mp_view);
+  QStandardItem *layout_node = mp_tree->find_layout_node (layout_index);
+  if (layout_node == 0) {
+    return;
+  }
+
+  std::vector<lay::ResourceNodeInfo> rulers;
   for (lay::AnnotationShapes::iterator r = mp_view->annotation_shapes ().begin (); r != mp_view->annotation_shapes ().end (); ++r) {
     const RulerObject *robj = dynamic_cast <const RulerObject *> (r->ptr ());
     if (robj != 0) {
-      lay::RulerItemInfo info;
+      const geo::Point p1 = to_db (robj->p1 ());
+      const geo::Point p2 = to_db (robj->p2 ());
+      lay::ResourceNodeInfo info;
       info.id = robj->id ();
-      info.p1 = to_db (robj->p1 ());
-      info.p2 = to_db (robj->p2 ());
+      info.name = "R" + QString::number (robj->id ());
+      info.description = geo::to_qstring (geo::to_string (p1.x ()) + "," + geo::to_string (p1.y ()) + "," +
+                                          geo::to_string (p2.x ()) + "," + geo::to_string (p2.y ()));
+      info.context_actions.push_back ({QStringLiteral ("ruler.delete"), QStringLiteral ("Delete")});
+      info.double_click_action = QStringLiteral ("ruler.locate");
       rulers.push_back (info);
     }
   }
 
-  mp_tree->sync_ruler_items (rulers);
+  const QVariant ruler_list_id (QStringLiteral ("ruler-list"));
+  QStandardItem *ruler_list = mp_tree->find_child_node (layout_node, ruler_list_id);
+  if (rulers.empty ()) {
+    mp_tree->remove_node (ruler_list);
+    return;
+  }
+
+  if (ruler_list == 0) {
+    RulerListItem *item = new RulerListItem ();
+    item->setData (ruler_list_id);
+    ruler_list = mp_tree->add_node (layout_node, item);
+  }
+
+  const bool synced = mp_tree->sync_child_nodes (ruler_list, rulers);
+  if (!synced) {
+    tl::error << "Unable to synchronize ruler items in the resource tree";
+  }
 }
 
 std::vector <lay::ViewOp>

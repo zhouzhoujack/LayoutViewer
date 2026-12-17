@@ -55,14 +55,6 @@ public:
     void contextMenu(QMenu& menu) override;
 };
 
-class RulerItem : public TreeItemBase{
-public:
-    RulerItem(const QString& name);
-    void onItemClick(int column) override;
-    void onDoubleClick(int column) override;
-    void contextMenu(QMenu& menu) override;
-};
-
 class GotoItem : public TreeItemBase{
 public:
     GotoItem(const QString& name);
