@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QIcon>
 #include <QStandardItem>
 #include <QStandardItemModel>
 #include <QTreeView>
@@ -22,6 +23,7 @@ struct ResourceNodeInfo
     QVariant id;
     QString name;
     QString description;
+    QIcon icon;
     struct Action
     {
         QString id;

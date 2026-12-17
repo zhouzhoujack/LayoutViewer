@@ -22,6 +22,8 @@
 #include "layRulerPropertiesPage.h"
 #include "layRulerConfig.h"
 #include "layResourceTree.h"
+
+#include <QIcon>
 #include "layTreeItem.h"
 
 namespace lay
@@ -960,6 +962,7 @@ RulerPlugin::sync_ruler_tree ()
       info.name = "R" + QString::number (robj->id ());
       info.description = geo::to_qstring (geo::to_string (p1.x ()) + "," + geo::to_string (p1.y ()) + "," +
                                           geo::to_string (p2.x ()) + "," + geo::to_string (p2.y ()));
+      info.icon = QIcon (QStringLiteral (":/ruler.png"));
       info.context_actions.push_back ({QStringLiteral ("ruler.delete"), QStringLiteral ("Delete")});
       info.double_click_action = QStringLiteral ("ruler.locate");
       rulers.push_back (info);

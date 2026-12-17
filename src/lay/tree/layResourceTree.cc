@@ -349,6 +349,10 @@ bool ResourceTree::sync_child_nodes(QStandardItem *parent,
         {
             item->setData(nodes[size_t(row)].double_click_action, TreeModel::NodeDoubleClickActionRole);
         }
+        if (item->icon().cacheKey() != nodes[size_t(row)].icon.cacheKey())
+        {
+            item->setIcon(nodes[size_t(row)].icon);
+        }
     }
 
     m_view->expand(parent->index());
