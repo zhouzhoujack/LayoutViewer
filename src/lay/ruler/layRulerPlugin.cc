@@ -22,6 +22,7 @@
 #include "layRulerPluginDecl.h"
 #include "layRulerPropertiesPage.h"
 #include "layRulerConfig.h"
+#include "layRulerConverters.h"
 #include "layResourceTree.h"
 #include "layTreeItem.h"
 

@@ -53,6 +53,7 @@ RulerView::render (const lay::Viewport &vp, lay::ViewObjectCanvas &canvas)
   if (mp_rulers->with_halo ()) {
     std::vector <lay::ViewOp> ops;
     ops.reserve (2);
+    //  Rulers being dragged are drawn in front of selection markers.
     ops.push_back (lay::ViewOp (canvas.background_color ().rgb (), lay::ViewOp::Copy, 0, 0, 0,
                                 lay::ViewOp::Rect, 3 * basic_width, 2));
     ops.push_back (lay::ViewOp (c.rgb (), lay::ViewOp::Copy, 0, 0, 0,
