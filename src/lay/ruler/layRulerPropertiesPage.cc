@@ -1,7 +1,8 @@
 #include "layRulerPropertiesPage.h"
+
 #include "tlException.h"
-#include "detail/utilsString.h"
-#include "detail/utilsInternational.h"
+#include "tlString.h"
+#include "tlInternational.h"
 
 #include "layLayoutView.h"
 #include "layQtTools.h"

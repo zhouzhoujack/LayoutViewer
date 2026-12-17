@@ -1,4 +1,5 @@
 #include "layRulerPluginDecl.h"
+
 #include "detail/utilsString.h"
 #include "detail/utilsObjectCollection.h"
 #include "detail/utilsObject.h"

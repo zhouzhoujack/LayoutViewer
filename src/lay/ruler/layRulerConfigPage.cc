@@ -1,5 +1,5 @@
 #include "layRulerConfigPage.h"
-#include "tlException.h"
+
 #include "detail/utilsString.h"
 #include "detail/utilsInternational.h"
 
@@ -15,6 +15,7 @@
 #include "layQtTools.h"
 
 #include "tlExceptions.h"
+#include "tlException.h"
 
 #include <QInputDialog>
 

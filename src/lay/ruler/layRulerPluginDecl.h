@@ -2,9 +2,10 @@
 #define HDR_antPlugin
 
 #include "layPlugin.h"
+#include "layPluginDeclaration.h"
+
 #include "detail/utilsObjectCollection.h"
 #include "detail/utilsObject.h"
-#include "layPluginDeclaration.h"
 
 namespace lay
 {
