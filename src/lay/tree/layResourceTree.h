@@ -6,40 +6,58 @@
 #include <QTreeView>
 #include <QWidget>
 
+#include <functional>
+#include <vector>
+
+#include "detail/geoPoint.h"
 #include "layTreeModel.h"
 
 namespace lay
 {
 
 class LayoutView;
-class RulerObject;
+
+struct ResourceNodeInfo
+{
+    QVariant id;
+    QString name;
+    QString description;
+    struct Action
+    {
+        QString id;
+        QString label;
+    };
+    std::vector<Action> context_actions;
+    QString double_click_action;
+};
 
 class ResourceTree : public QWidget
 {
     Q_OBJECT
 public:
     using const_iter = TreeModel::const_iter;
+    using NodeFactory = std::function<QStandardItem*(const ResourceNodeInfo&)>;
 
     explicit ResourceTree(QWidget* parent = nullptr);
 
     static ResourceTree* instance();
 
+    // Generic nodes can carry a stable ID and optional description column.
+    QStandardItem* add_node(QStandardItem* parent, const QString& name,
+                             const QString& description, const QVariant& id = QVariant());
+    // Custom items preserve plugin-specific presentation and item behavior.
+    QStandardItem* add_node(QStandardItem* parent, QStandardItem* node,
+                             const QString& description = QString());
+    bool update_node(QStandardItem* node, const QString& name, const QString& description);
+    bool remove_node(QStandardItem* node);
+    QStandardItem* find_child_node(QStandardItem* parent, const QVariant& id) const;
+    QStandardItem* find_layout_node(int layout_index) const;
+    // Synchronizes direct children by ID and order. IDs must be unique within the parent.
+    bool sync_child_nodes(QStandardItem* parent, const std::vector<ResourceNodeInfo>& nodes,
+                          const NodeFactory& factory = NodeFactory());
+
     void remove_layout_item(int index);
     void remove_all_layout_items();
-
-    void remove_ruler_item(int index);
-    void add_ruler_item(int id, const geo::Point& p1, const geo::Point& p2);
-    void update_ruler_item(int id, const geo::Point& p1, const geo::Point& p2);
-    void remove_all_ruler_items();
-
-    /**
-     *  @brief Make the "Ruler List" node of the current layout match the given rulers
-     *
-     *  Used to keep the tree in sync with the annotations container, in particular
-     *  after undo/redo operations, which modify the container without any plugin
-     *  interaction.
-     */
-    void sync_ruler_items(const std::vector<RulerItemInfo>& rulers);
 
     void remove_goto_item(int index);
     void add_goto_item(int id, const geo::DPoint& p);
@@ -67,6 +85,7 @@ public:
     // QVariant currentNodeId() const;
 
 signals:
+    void nodeActionRequested(const QString& action_id, int layout_index, const QVariant& node_id);
 
 public slots:
     void addLayoutItem(int index);
@@ -75,9 +94,9 @@ public slots:
 private:
     void onItemDoubleClicked(const QModelIndex& index);
     void collapse_other_layout_items(QStandardItem* layout_item);
+    bool layout_index_for_node(QStandardItem* node, int& layout_index) const;
 
     QStandardItem* current_layout_item();
-    QStandardItem* current_rulerlist_item();
     QStandardItem* current_gotolist_item();
 
     QTreeView* m_view = nullptr;
