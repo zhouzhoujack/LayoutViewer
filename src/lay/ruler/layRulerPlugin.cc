@@ -1,5 +1,4 @@
 #include "layRulerPlugin.h"
-#include "layRulerView.h"
 
 #include "detail/utilsString.h"
 #include "detail/utilsAlgorithm.h"
@@ -10,6 +9,7 @@
 #include "tlAssert.h"
 #include "tlLog.h"
 
+#include "layRulerView.h"
 #include "layPlugin.h"
 #include "layRenderer.h"
 #include "laySnap.h"

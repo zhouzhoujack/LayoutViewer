@@ -1,4 +1,5 @@
 #include "layRulerObject.h"
+
 #include "detail/utilsString.h"
 #include "detail/utilsExpression.h"
 #include "detail/utilsVariant.h"

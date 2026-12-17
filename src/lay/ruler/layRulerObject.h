@@ -1,13 +1,11 @@
 #ifndef HDR_antObject
 #define HDR_antObject
 
-
 #include "detail/geoUserObject.h"
-#include "geoBox.h"
 #include "detail/geoTrans.h"
-#include "laySnap.h"
+#include "geoBox.h"
 
-#include <string>
+#include "laySnap.h"
 
 namespace lay {
   
