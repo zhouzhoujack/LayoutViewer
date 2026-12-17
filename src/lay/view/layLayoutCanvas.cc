@@ -423,9 +423,12 @@ LayoutCanvas::prepare_drawing ()
 
     }
 
-    //  for short draw jobs, the drawing is already done now. For others display the busy cursor.
+    //  Keep the cursor in sync when a pending end-of-drawing event was canceled,
+    //  e.g. when this update can be restored from the image cache.
     if (mp_redraw_thread->is_running ()) {
       set_default_cursor (lay::Cursor::wait);
+    } else {
+      set_default_cursor (lay::Cursor::none);
     }
 
     m_need_redraw = false;
