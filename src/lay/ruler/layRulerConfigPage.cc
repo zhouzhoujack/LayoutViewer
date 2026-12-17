@@ -9,6 +9,7 @@
 #include "ui_RulerConfigPage4.h"
 
 #include "layRulerConfig.h"
+#include "layRulerConverters.h"
 #include "layConverters.h"
 #include "layDispatcher.h"
 #include "layQtTools.h"

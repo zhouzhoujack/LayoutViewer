@@ -1,7 +1,7 @@
 #include "layRulerTemplate.h"
 #include "detail/utilsString.h"
 
-#include "layRulerConfig.h"
+#include "layRulerConverters.h"
 
 #include "tlInternational.h"
 #include "tlException.h"

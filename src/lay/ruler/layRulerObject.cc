@@ -4,7 +4,7 @@
 #include "detail/utilsVariant.h"
 
 #include "layRulerTemplate.h"
-#include "layRulerConfig.h"
+#include "layRulerConverters.h"
 
 #include "tlString.h"
 #include "tlExpression.h"

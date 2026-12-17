@@ -51,6 +51,7 @@ private:
 
   virtual void render (const lay::Viewport &vp, lay::ViewObjectCanvas &canvas);
 
+  //  no copying nor default construction
   RulerView (const RulerView &d);
   RulerView &operator= (const RulerView &d);
   RulerView ();
