@@ -1,7 +1,6 @@
-#ifndef HDR_antConfigPage
-#define HDR_antConfigPage
+#ifndef HDR_layRulerConfigPage
+#define HDR_layRulerConfigPage
 
-#include "layPlugin.h"
 #include "layRulerTemplate.h"
 #include "layConfigPage.h"
 
@@ -106,7 +105,7 @@ private:
   void update_list ();
 };
 
-} // namespace ant
+} // namespace lay
 
 #endif
 

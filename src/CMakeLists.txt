@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(LayoutViewer LANGUAGES CXX)
+project(layout-viewer LANGUAGES CXX)
 
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
@@ -43,16 +43,16 @@ add_subdirectory(tl)
 add_subdirectory(db)
 add_subdirectory(lay)
 
-add_executable(LayoutViewer
+add_executable(layout-viewer
   main.cpp
 )
 
-target_include_directories(LayoutViewer PRIVATE
+target_include_directories(layout-viewer PRIVATE
     ${CMAKE_SOURCE_DIR}
 )
 
 message(${CMAKE_SOURCE_DIR})
 
-target_link_libraries(LayoutViewer PRIVATE
+target_link_libraries(layout-viewer PRIVATE
   lay
 )
