@@ -67,7 +67,6 @@
 #include "tlTimer.h"
 #include "tlXMLParser.h"
 #include "laySelectConfig.h"
-#include "layRulerPlugin.h"
 #include "layGotoPlugin.h"
 #include "layMainWindow.h"
 
@@ -830,30 +829,6 @@ void LayoutView::set_current(lay::LayoutView* view)
 LayoutView* LayoutView::current()
 {
     return ms_current;
-}
-
-void LayoutView::remove_ruler(int index)
-{
-    lay::RulerPlugin* plugin = get_plugin<lay::RulerPlugin>();
-    if(plugin){
-        plugin->delete_ruler(index);
-    }
-}
-
-void LayoutView::remove_all_rulers()
-{
-    lay::RulerPlugin* plugin = get_plugin<lay::RulerPlugin>();
-    if(plugin){
-        plugin->delete_all_rulers();
-    }
-}
-
-void LayoutView::locate_ruler(int id)
-{
-    lay::RulerPlugin* plugin = get_plugin<lay::RulerPlugin>();
-    if(plugin){
-        plugin->locate_ruler(id);
-    }
 }
 
 void LayoutView::remove_goto(int index)

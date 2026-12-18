@@ -36,12 +36,6 @@ public:
     void contextMenu(QMenu& menu) override;
 };
 
-class RulerListItem : public TreeItemBase{
-public:
-    RulerListItem();
-    void contextMenu(QMenu& menu) override;
-};
-
 class GotoListItem : public TreeItemBase{
 public:
     GotoListItem();

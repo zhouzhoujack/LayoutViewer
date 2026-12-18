@@ -1,5 +1,7 @@
 #include "layRulerPlugin.h"
 
+#include <QIcon>
+
 #include "detail/utilsString.h"
 #include "detail/utilsAlgorithm.h"
 #include "detail/geoUserObject.h"
@@ -24,7 +26,6 @@
 #include "layRulerConfig.h"
 #include "layRulerConverters.h"
 #include "layResourceTree.h"
-#include "layTreeItem.h"
 
 namespace lay
 {
@@ -768,6 +769,14 @@ RulerPlugin::handle_resource_tree_action (const QString &action_id, int layout_i
     return;
   }
 
+  if (action_id == QStringLiteral ("ruler.delete_all")) {
+    if (node_id == QStringLiteral ("ruler-list")) {
+      delete_all_rulers ();
+      main_window->echo_command ("ruler clear");
+    }
+    return;
+  }
+
   bool id_ok = false;
   const int ruler_id = node_id.toInt (&id_ok);
   if (!id_ok) {
@@ -918,9 +927,30 @@ RulerPlugin::sync_ruler_tree ()
   }
 
   if (ruler_list == 0) {
-    RulerListItem *item = new RulerListItem ();
-    item->setData (ruler_list_id);
-    ruler_list = mp_tree->add_node (layout_node, item);
+    lay::ResourceNodeInfo info;
+    info.id = ruler_list_id;
+    info.name = QStringLiteral ("Ruler List");
+    info.icon = QIcon (QStringLiteral (":/ruler.png"));
+    info.context_actions.push_back ({QStringLiteral ("ruler.delete_all"),
+                                     QStringLiteral ("Delete All")});
+
+    QStandardItem *item = mp_tree->add_node (layout_node, info.name, info.description, info.id);
+    if (!item) {
+      tl::error << "Unable to create ruler list item in the resource tree";
+      return;
+    }
+    item->setIcon (info.icon);
+
+    QVariantList context_actions;
+    for (const lay::ResourceNodeInfo::Action &action : info.context_actions) {
+      QVariantMap action_data;
+      action_data.insert (QStringLiteral ("id"), action.id);
+      action_data.insert (QStringLiteral ("label"), action.label);
+      context_actions.push_back (action_data);
+    }
+    item->setData (context_actions, lay::TreeModel::NodeContextActionsRole);
+    item->setData (info.double_click_action, lay::TreeModel::NodeDoubleClickActionRole);
+    ruler_list = item;
   }
 
   const bool synced = mp_tree->sync_child_nodes (ruler_list, rulers);
