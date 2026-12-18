@@ -219,10 +219,6 @@ public:
     static LayoutView* current();
 
 
-    void remove_ruler(int index);
-    void remove_all_rulers();
-    void locate_ruler(int id);
-
     void remove_goto(int index);
     void remove_all_gotos();
 

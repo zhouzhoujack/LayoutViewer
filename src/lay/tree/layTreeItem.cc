@@ -26,24 +26,6 @@ void LayoutListItem::contextMenu(QMenu &menu)
     });
 }
 
-RulerListItem::RulerListItem()
-    :TreeItemBase("Ruler List")
-{
-    setIcon(QIcon(":/ruler.png"));
-    setEditable(false);
-}
-
-void RulerListItem::contextMenu(QMenu &menu)
-{
-    auto p = QStandardItem::parent();
-    auto layout_index = p->data().toInt();
-
-    menu.addAction("Delete All", [layout_index, this](){
-        lay::MainWindow::instance()->view(layout_index)->remove_all_rulers();
-        lay::MainWindow::instance()->echo_command("ruler clear");
-    });
-}
-
 GotoListItem::GotoListItem()
     :TreeItemBase("Goto List")
 {

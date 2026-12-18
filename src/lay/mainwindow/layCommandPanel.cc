@@ -696,7 +696,7 @@ bool CommandPanel::cmd_ruler(const std::vector<std::string>& args)
 
     if (sub == "clear" || sub == "remove_all" || sub == "delete_all")
     {
-        v->remove_all_rulers();
+        rulers->delete_all_rulers();
         append_message("All rulers removed");
         return true;
     }
@@ -708,7 +708,7 @@ bool CommandPanel::cmd_ruler(const std::vector<std::string>& args)
             return true;
         }
         int id = std::atoi(args[1].c_str());
-        v->remove_ruler(id);
+        rulers->delete_ruler(id);
         append_message("Ruler " + geo::to_string(id) + " removed");
         return true;
     }
